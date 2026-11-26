@@ -193,7 +193,6 @@ def monitor_devices():
                 if not d.get("authorized"):
 
                     incident = "Dispositivo no autorizado"
-                    action = "Sesión expirada"
 
                 elif device_data["off_hours"] == 1:
 
@@ -205,10 +204,6 @@ def monitor_devices():
                     if hostname in ACTION_EXCLUDED_DEVICES:
 
                         action = "Monitoreado (Servidor)"
-
-                    else:
-
-                        action = "Sesión expirada"
 
                 elif d.get("updateAvailable"):
 
@@ -228,6 +223,18 @@ def monitor_devices():
                     action = "Sesión expirada"
 
                     risk = "high"
+
+            if hostname not in ACTION_EXCLUDED_DEVICES:
+
+                if risk == "high":
+
+                    if expire_device(device_id):
+
+                        action = "Sesión expirada"
+
+                    else:
+
+                        action = "No se pudo expirar la sesión"
 
             save_incident = True
 
@@ -343,14 +350,6 @@ def monitor_devices():
             if should_save:
 
                 db.add(log)
-
-            if hostname not in ACTION_EXCLUDED_DEVICES:
-
-                if risk == "high":
-
-                    expire_device(
-                        device_id
-                    )
 
         db.commit()
 
