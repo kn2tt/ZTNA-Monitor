@@ -1,0 +1,2964 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+    <title>ZTNA Dashboard</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+</head>
+
+<body class="container mt-4">
+
+    <h1 class="mb-4">ZTNA Dashboard</h1>
+
+    <!-- INDICADORES -->
+    <div class="row mb-4">
+
+        <div class="col-md-3">
+
+            <div class="card text-white bg-primary">
+
+                <div class="card-body text-center">
+
+                    <h5 class="card-title">
+                        Dispositivos
+                    </h5>
+
+                    <h2 id="totalDevices">
+                        {{ total_devices }}
+                    </h2>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-3">
+
+            <div class="card text-white bg-success">
+
+                <div class="card-body text-center">
+
+                    <h5 class="card-title">
+                        Online
+                    </h5>
+
+                    <h2 id="onlineDevices">
+                        {{ online_devices }}
+                    </h2>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-3">
+
+            <div class="card text-dark bg-warning">
+
+                <div class="card-body text-center">
+
+                    <h5 class="card-title">
+                        Incidentes
+                    </h5>
+
+                    <h2 id="totalIncidents">
+                        {{ total_incidents }}
+                    </h2>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-3">
+
+            <div class="card text-white bg-danger">
+
+                <div class="card-body text-center">
+
+                    <h5 class="card-title">
+                        Sesiones Expiradas
+                    </h5>
+
+                    <h2 id="expiredSessions">
+                        {{ expired_sessions }}
+                    </h2>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- NAV TABS -->
+    <ul class="nav nav-tabs mb-4">
+
+        <li class="nav-item">
+            <a class="nav-link active"
+            data-bs-toggle="tab"
+            href="#dashboard">
+
+                Dashboard
+
+            </a>
+        </li>
+
+        <li class="nav-item">
+            <a class="nav-link"
+            data-bs-toggle="tab"
+            href="#graficos">
+
+                Gráficos
+
+            </a>
+        </li>
+
+        <li class="nav-item">
+            <a class="nav-link"
+            data-bs-toggle="tab"
+            href="#indicadores">
+
+                Indicadores
+
+            </a>
+        </li>
+
+    </ul>
+
+    <div class="tab-content">
+
+        <!-- DASHBOARD TAB -->
+        <div class="tab-pane fade show active" id="dashboard">
+
+            <h3>Dispositivos</h3>
+
+            <table id="devicesTable" class="table table-bordered">
+
+                <thead class="table-dark">
+                    <tr>
+                        <th>Hostname</th>
+                        <th>OS</th>
+                        <th>IP</th>
+                        <th>Estado</th>
+                        <th>Actualización</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+
+                <tbody id="devicesBody">
+
+                {% for device in devices %}
+
+                    <tr>
+
+                        <td>{{ device.get("hostname") }}</td>
+
+                        <td>{{ device.get("os") }}</td>
+
+                        <td>
+                            {% if device.get("addresses") %}
+                                {{ device.get("addresses")[0] }}
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </td>
+
+                        <td>
+
+                            {% if device.get("connectedToControl") %}
+                                <span class="badge bg-success">Online</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Offline</span>
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+
+                            {% if device.get("updateAvailable") %}
+                                <span class="badge bg-warning text-dark">Pendiente</span>
+                            {% else %}
+                                <span class="badge bg-success">Actualizado</span>
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+                            <button
+                                class="btn btn-sm btn-primary"
+                                onclick="filterByDevice('{{ device.get('hostname') }}')">
+
+                                Filtrar
+
+                            </button>
+                        </td>
+
+                    </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            <hr>
+
+            <h3>Eventos de seguridad</h3>
+
+            <div id="activeFilterContainer"
+                class="alert alert-info d-none d-flex justify-content-between align-items-center mb-3">
+
+                <div>
+                    Filtrando por:
+                    <strong id="activeFilterName"></strong>
+                </div>
+
+                <button
+                    id="clearFilterBtn"
+                    class="btn btn-sm btn-outline-dark">
+
+                    Limpiar filtro
+
+                </button>
+
+            </div>
+
+            <table class="table table-striped" id="events-table">
+
+                <thead>
+                    <tr>
+                        <th>Dispositivo</th>
+                        <th>Evento</th>
+                        <th>Riesgo</th>
+                        <th>Fecha</th>
+                    </tr>
+                </thead>
+
+                <tbody id="events-body">
+
+                {% for log in logs %}
+
+                    <tr>
+
+                        <td>{{ log.hostname }}</td>
+
+                        <td>
+                            {% if log.event == "login" %}
+                                <span class="badge bg-success">Login</span>
+
+                            {% elif log.event == "logout" %}
+                                <span class="badge bg-danger">Logout</span>
+
+                            {% elif log.event == "connected" %}
+                                <span class="badge bg-primary">Conectado</span>
+
+                            {% elif log.event == "disconnected" %}
+                                <span class="badge bg-secondary">Desconectado</span>
+
+                            {% elif log.event == "device_requires_update" %}
+                                <span class="badge bg-warning text-dark">Requiere actualización</span>
+
+                            {% elif log.event == "unauthorized_device" %}
+                                <span class="badge bg-danger">No autorizado</span>
+
+                            {% else %}
+                                <span class="badge bg-dark">Desconocido</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if log.risk == "low" %}
+                                <span class="badge bg-success">Bajo</span>
+
+                            {% elif log.risk == "medium" %}
+                                <span class="badge bg-warning text-dark">Medio</span>
+
+                            {% elif log.risk == "high" %}
+                                <span class="badge bg-danger">Alto</span>
+
+                            {% else %}
+                                <span class="badge bg-dark">Desconocido</span>
+                            {% endif %}
+                        </td>
+
+                        <td>{{ log.created_at }}</td>
+
+                    </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+            <div class="d-flex justify-content-center mt-3">
+
+                <button id="prevPage"
+                        class="btn btn-secondary me-2">
+                    Anterior
+                </button>
+
+                <span id="pageNumber">
+                    Página 1
+                </span>
+
+                <button id="nextPage"
+                        class="btn btn-secondary ms-2">
+                    Siguiente
+                </button>
+
+            </div>
+
+            <hr class="my-4">
+
+            <h3>Últimos incidentes</h3>
+
+            <table id="incidentsTable" class="table table-bordered table-hover">
+
+                <thead class="table-danger">
+
+                    <tr>
+
+                        <th>Dispositivo</th>
+                        <th>IP</th>
+                        <th>Incidente</th>
+                        <th>Acción</th>
+                        <th>Fecha</th>
+
+                    </tr>
+
+                </thead>
+
+                <tbody id="incidentsBody">
+
+                {% if recent_incidents %}
+
+                    {% for incident in recent_incidents %}
+
+                    <tr>
+
+                        <td>
+
+                            <strong>{{ incident.hostname }}</strong>
+
+                        </td>
+
+                        <td>
+
+                            {{ incident.ip }}
+
+                        </td>
+
+                        <td>
+
+                            {% if incident.incident == "Fuera del horario permitido" %}
+
+                                <span class="badge bg-danger">
+
+                                    {{ incident.incident }}
+
+                                </span>
+
+                            {% elif incident.incident == "Dispositivo no autorizado" %}
+
+                                <span class="badge bg-danger">
+
+                                    {{ incident.incident }}
+
+                                </span>
+
+                            {% elif incident.incident == "Actualización pendiente" %}
+
+                                <span class="badge bg-warning text-dark">
+
+                                    {{ incident.incident }}
+
+                                </span>
+
+                            {% elif incident.incident == "Desconectado del Control Server" %}
+
+                                <span class="badge bg-secondary">
+
+                                    {{ incident.incident }}
+
+                                </span>
+
+                            {% else %}
+
+                                <span class="badge bg-dark">
+
+                                    {{ incident.incident }}
+
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+
+                            {% if incident.action == "Sesión expirada" %}
+
+                                <span class="badge bg-danger">
+
+                                    {{ incident.action }}
+
+                                </span>
+
+                            {% elif incident.action == "Advertencia" %}
+
+                                <span class="badge bg-warning text-dark">
+
+                                    {{ incident.action }}
+
+                                </span>
+
+                            {% elif incident.action == "Sin acción" %}
+
+                                <span class="badge bg-success">
+
+                                    {{ incident.action }}
+
+                                </span>
+
+                            {% else %}
+
+                                <span class="badge bg-primary">
+
+                                    {{ incident.action }}
+
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+
+                            {{ incident.created_at.strftime("%d/%m/%Y %H:%M:%S") }}
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                {% else %}
+
+                    <tr>
+
+                        <td colspan="5" class="text-center">
+
+                            No hay incidentes registrados.
+
+                        </td>
+
+                    </tr>
+
+                {% endif %}
+
+                </tbody>
+
+            </table>
+
+            <div class="d-flex justify-content-center mt-3">
+
+                <button id="prevIncidentPage"
+                        class="btn btn-secondary me-2">
+                    Anterior
+                </button>
+
+                <span id="incidentPageNumber">
+                    Página 1
+                </span>
+
+                <button id="nextIncidentPage"
+                        class="btn btn-secondary ms-2">
+                    Siguiente
+                </button>
+
+            </div>
+
+        </div>
+
+<div class="tab-pane fade" id="graficos">
+
+    <!-- ENCABEZADO -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+            <h3 class="mb-1">
+                Centro de Seguridad
+            </h3>
+
+            <p class="text-muted mb-0">
+                Análisis de actividad, riesgos e incidentes de seguridad
+            </p>
+        </div>
+
+        <div>
+            <select id="chartPeriod" class="form-select">
+
+                <option value="1">
+                    Últimas 24 horas
+                </option>
+
+                <option value="7" selected>
+                    Últimos 7 días
+                </option>
+
+                <option value="30">
+                    Últimos 30 días
+                </option>
+
+                <option value="90">
+                    Últimos 90 días
+                </option>
+
+            </select>
+        </div>
+
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-3">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        EVENTOS
+                    </div>
+
+                    <h2
+                        id="chartTotalEvents"
+                        class="mb-0 mt-2">
+                        0
+                    </h2>
+
+                    <small class="text-muted">
+                        período seleccionado
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-3">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        INCIDENTES
+                    </div>
+
+                    <h2
+                        id="chartTotalIncidents"
+                        class="mb-0 mt-2">
+                        0
+                    </h2>
+
+                    <small class="text-muted">
+                        incidentes detectados
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-3">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        RIESGO ALTO
+                    </div>
+
+                    <h2
+                        id="chartHighRisk"
+                        class="mb-0 mt-2 text-danger">
+                        0
+                    </h2>
+
+                    <small class="text-muted">
+                        eventos de alto riesgo
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-3">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        DISPOSITIVOS AFECTADOS
+                    </div>
+
+                    <h2
+                        id="chartAffectedDevices"
+                        class="mb-0 mt-2">
+                        0
+                    </h2>
+
+                    <small class="text-muted">
+                        con incidentes registrados
+                    </small>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-body">
+
+            <div class="d-flex justify-content-between">
+
+                <div>
+
+                    <h5 class="card-title mb-1">
+                        Actividad de seguridad
+                    </h5>
+
+                    <p class="text-muted small mb-3">
+                        Eventos e incidentes registrados por día
+                    </p>
+
+                </div>
+
+            </div>
+
+            <div style="height: 330px;">
+
+                <canvas id="securityHistoryChart"></canvas>
+
+            </div>
+
+        </div>
+
+    </div>
+
+        <div class="row g-4 mb-4">
+
+            <div class="col-lg-5">
+
+                <div class="card border-0 shadow-sm h-100">
+
+                    <div class="card-body">
+
+                        <h5 class="card-title">
+                            Nivel de riesgo
+                        </h5>
+
+                        <p class="text-muted small">
+                            Distribución de eventos según riesgo
+                        </p>
+
+                        <div style="height: 300px;">
+
+                            <canvas id="riskByTypeChart"></canvas>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="col-lg-7">
+
+                <div class="card border-0 shadow-sm h-100">
+
+                    <div class="card-body">
+
+                        <h5 class="card-title">
+                            Eventos de seguridad
+                        </h5>
+
+                        <p class="text-muted small">
+                            Actividad registrada por tipo de evento
+                        </p>
+
+                        <div style="height: 300px;">
+
+                            <canvas id="eventsByTypeChart"></canvas>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="row g-4 mb-4">
+
+            <div class="col-lg-6">
+
+                <div class="card border-0 shadow-sm h-100">
+
+                    <div class="card-body">
+
+                        <h5 class="card-title">
+                            Incidentes por tipo
+                        </h5>
+
+                        <p class="text-muted small">
+                            Principales incidentes detectados
+                        </p>
+
+                        <div style="height: 320px;">
+
+                            <canvas id="incidentsByTypeChart"></canvas>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="col-lg-6">
+
+                <div class="card border-0 shadow-sm h-100">
+
+                    <div class="card-body">
+
+                        <h5 class="card-title">
+                            Incidentes por dispositivo
+                        </h5>
+
+                        <p class="text-muted small">
+                            Dispositivos con mayor cantidad de incidentes
+                        </p>
+
+                        <div style="height: 320px;">
+
+                            <canvas id="incidentsByDeviceChart"></canvas>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-body">
+
+                <h5 class="card-title">
+                    Actividad por hora
+                </h5>
+
+                <p class="text-muted small">
+                    Distribución de eventos registrados durante el día
+                </p>
+
+                <div style="height: 300px;">
+
+                    <canvas id="activityByHourChart"></canvas>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div
+            id="chartsStatus"
+            class="text-muted small text-end mb-3">
+
+            Última actualización: ---
+
+        </div>
+
+    </div>
+
+    <div class="tab-pane fade" id="indicadores">
+
+        <!-- ENCABEZADO -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+
+            <div>
+
+                <h3 class="mb-1">
+                    Indicadores de Seguridad de la Información
+                </h3>
+
+                <p class="text-muted mb-0">
+                    Comparación de los resultados obtenidos en el pretest y posttest
+                </p>
+
+            </div>
+
+        </div>
+
+        <div class="row g-3 mb-4">
+
+            <div class="col-md-4">
+
+                <div class="card border-0 shadow-sm h-100">
+
+                    <div class="card-body text-center">
+
+                        <div class="text-muted small">
+                            DIMENSIONES
+                        </div>
+
+                        <h2 class="mt-2 mb-0">
+                            3
+                        </h2>
+
+                        <small class="text-muted">
+                            Confidencialidad, Integridad y Disponibilidad
+                        </small>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="col-md-4">
+
+                <div class="card border-0 shadow-sm h-100">
+
+                    <div class="card-body text-center">
+
+                        <div class="text-muted small">
+                            INDICADORES
+                        </div>
+
+                        <h2 class="mt-2 mb-0">
+                            8
+                        </h2>
+
+                        <small class="text-muted">
+                            Indicadores evaluados
+                        </small>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="col-md-4">
+
+                <div class="card border-0 shadow-sm h-100">
+
+                    <div class="card-body text-center">
+
+                        <div class="text-muted small">
+                            ÍTEMS
+                        </div>
+
+                        <h2 class="mt-2 mb-0">
+                            52
+                        </h2>
+
+                        <small class="text-muted">
+                            Ítems del instrumento
+                        </small>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-body">
+
+                <h4 class="mb-4">
+                    Confidencialidad
+                </h4>
+
+                <div id="confidencialidadIndicators">
+
+                    <div class="text-muted">
+                        Cargando indicadores...
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-body">
+
+                <h4 class="mb-4">
+                    Integridad
+                </h4>
+
+                <div id="integridadIndicators">
+
+                    <div class="text-muted">
+                        Cargando indicadores...
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-body">
+
+                <h4 class="mb-4">
+                    Disponibilidad
+                </h4>
+
+                <div id="disponibilidadIndicators">
+
+                    <div class="text-muted">
+                        Cargando indicadores...
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+
+            <div class="card-body">
+
+                <h5 class="card-title">
+                    Comparación Pretest / Posttest
+                </h5>
+
+                <p class="text-muted small">
+                    Resultados porcentuales por indicador
+                </p>
+
+                <div style="height: 400px;">
+
+                    <canvas id="indicatorsComparisonChart"></canvas>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div
+            id="indicatorsStatus"
+            class="text-muted small text-end mb-3">
+
+            Última actualización: ---
+
+        </div>
+
+    </div>
+
+    <!-- BOOTSTRAP JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+
+        let selectedDevice = null;
+
+        let currentPage = 1;
+        let totalPages = 1;
+
+        let currentIncidentPage = 1;
+        let totalIncidentPages = 1;
+
+        let securityHistoryChart = null;
+        let riskByTypeChart = null;
+        let eventsByTypeChart = null;
+        let incidentsByTypeChart = null;
+        let incidentsByDeviceChart = null;
+        let activityByHourChart = null;
+
+        let selectedDays = 7;
+
+        const chartPeriod =
+            document.getElementById("chartPeriod");
+
+
+        if (chartPeriod) {
+
+            chartPeriod.addEventListener("change", function () {
+
+                selectedDays = parseInt(this.value);
+
+                loadCharts();
+
+            });
+
+        }
+
+        function escapeHtml(value) {
+
+            if (value === null || value === undefined) {
+                return "";
+            }
+
+            return String(value)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function getEventLabel(event) {
+
+            const labels = {
+
+                "login": "Login",
+
+                "logout": "Logout",
+
+                "connected": "Conectado",
+
+                "disconnected": "Desconectado",
+
+                "device_requires_update":
+                    "Requiere actualización",
+
+                "unauthorized_device":
+                    "No autorizado"
+
+            };
+
+            return labels[event] || event || "Desconocido";
+        }
+
+        function getEventBadge(event) {
+
+            if (event === "login") {
+
+                return '<span class="badge bg-success">Login</span>';
+
+            }
+
+            if (event === "logout") {
+
+                return '<span class="badge bg-danger">Logout</span>';
+
+            }
+
+            if (event === "connected") {
+
+                return '<span class="badge bg-primary">Conectado</span>';
+
+            }
+
+            if (event === "disconnected") {
+
+                return '<span class="badge bg-secondary">Desconectado</span>';
+
+            }
+
+            if (event === "device_requires_update") {
+
+                return `
+                    <span class="badge bg-warning text-dark">
+                        Requiere actualización
+                    </span>
+                `;
+
+            }
+
+            if (event === "unauthorized_device") {
+
+                return `
+                    <span class="badge bg-danger">
+                        No autorizado
+                    </span>
+                `;
+
+            }
+
+            return `
+                <span class="badge bg-dark">
+                    ${escapeHtml(event || "Desconocido")}
+                </span>
+            `;
+        }
+
+        function getRiskBadge(risk) {
+
+            if (risk === "low") {
+
+                return `
+                    <span class="badge bg-success">
+                        Bajo
+                    </span>
+                `;
+
+            }
+
+            if (risk === "medium") {
+
+                return `
+                    <span class="badge bg-warning text-dark">
+                        Medio
+                    </span>
+                `;
+
+            }
+
+            if (risk === "high") {
+
+                return `
+                    <span class="badge bg-danger">
+                        Alto
+                    </span>
+                `;
+
+            }
+
+            return `
+                <span class="badge bg-secondary">
+                    Sin clasificar
+                </span>
+            `;
+        }
+
+        async function loadCharts() {
+
+            try {
+
+                await Promise.all([
+
+                    loadSecurityHistoryChart(),
+
+                    loadRiskByTypeChart(),
+
+                    loadEventsByTypeChart(),
+
+                    loadIncidentsByTypeChart(),
+
+                    loadIncidentsByDeviceChart(),
+
+                    loadActivityByHourChart()
+
+                ]);
+
+                document.getElementById("chartsStatus")
+                    .textContent =
+                    "Última actualización: " +
+                    new Date().toLocaleTimeString();
+
+            }
+
+            catch (error) {
+
+                console.error(
+                    "Error cargando dashboard:",
+                    error
+                );
+
+                document.getElementById("chartsStatus")
+                    .textContent =
+                    "Error actualizando los indicadores";
+
+            }
+
+        }
+
+        async function loadSecurityHistoryChart() {
+
+            const response =
+                await fetch(
+                    `/api/charts/security-history?days=${selectedDays}`
+                );
+
+            const data =
+                await response.json();
+
+            const labels =
+                data.map(x => x.date);
+
+            const events =
+                data.map(x => x.events);
+
+            const incidents =
+                data.map(x => x.incidents);
+
+
+            if (securityHistoryChart) {
+
+                securityHistoryChart.destroy();
+
+            }
+
+
+            const canvas =
+                document.getElementById(
+                    "securityHistoryChart"
+                );
+
+            if (!canvas) return;
+
+
+            securityHistoryChart =
+                new Chart(canvas, {
+
+                    type: "line",
+
+                    data: {
+
+                        labels,
+
+                        datasets: [
+
+                            {
+                                label: "Eventos",
+
+                                data: events,
+
+                                borderWidth: 2,
+
+                                tension: 0.3,
+
+                                fill: false
+                            },
+
+                            {
+                                label: "Incidentes",
+
+                                data: incidents,
+
+                                borderWidth: 2,
+
+                                tension: 0.3,
+
+                                fill: false
+                            }
+
+                        ]
+
+                    },
+
+                    options: {
+
+                        responsive: true,
+
+                        maintainAspectRatio: false,
+
+                        interaction: {
+
+                            intersect: false,
+
+                            mode: "index"
+
+                        },
+
+                        scales: {
+
+                            y: {
+
+                                beginAtZero: true,
+
+                                ticks: {
+
+                                    precision: 0
+
+                                }
+
+                            }
+
+                        }
+
+                    }
+
+                });
+
+
+            updateSecuritySummary(data);
+
+        }
+
+        function updateSecuritySummary(data) {
+
+            let totalEvents = 0;
+            let totalIncidents = 0;
+
+            data.forEach(item => {
+
+                totalEvents += Number(item.events || 0);
+
+                totalIncidents += Number(item.incidents || 0);
+
+            });
+
+
+            const totalEventsElement =
+                document.getElementById(
+                    "chartTotalEvents"
+                );
+
+            const totalIncidentsElement =
+                document.getElementById(
+                    "chartTotalIncidents"
+                );
+
+
+            if (totalEventsElement) {
+
+                totalEventsElement.textContent =
+                    totalEvents;
+
+            }
+
+
+            if (totalIncidentsElement) {
+
+                totalIncidentsElement.textContent =
+                    totalIncidents;
+
+            }
+
+        }
+
+        async function loadRiskByTypeChart() {
+
+            const response =
+                await fetch(
+                    `/api/charts/risk-by-type?days=${selectedDays}`
+                );
+
+            const data =
+                await response.json();
+
+
+            let bajo = 0;
+            let medio = 0;
+            let alto = 0;
+
+
+            data.forEach(item => {
+
+                if (item.risk === "low") {
+
+                    bajo = item.count;
+
+                }
+
+                else if (item.risk === "medium") {
+
+                    medio = item.count;
+
+                }
+
+                else if (item.risk === "high") {
+
+                    alto = item.count;
+
+                }
+
+            });
+
+
+            const highRiskElement =
+                document.getElementById(
+                    "chartHighRisk"
+                );
+
+            if (highRiskElement) {
+
+                highRiskElement.textContent =
+                    alto;
+
+            }
+
+
+            if (riskByTypeChart) {
+
+                riskByTypeChart.destroy();
+
+            }
+
+
+            const canvas =
+                document.getElementById(
+                    "riskByTypeChart"
+                );
+
+            if (!canvas) return;
+
+
+            riskByTypeChart =
+                new Chart(canvas, {
+
+                    type: "doughnut",
+
+                    data: {
+
+                        labels: [
+                            "Bajo",
+                            "Medio",
+                            "Alto"
+                        ],
+
+                        datasets: [
+
+                            {
+
+                                data: [
+                                    bajo,
+                                    medio,
+                                    alto
+                                ],
+
+                                backgroundColor: [
+                                    "#198754",
+                                    "#ffc107",
+                                    "#dc3545"
+                                ],
+
+                                borderWidth: 0
+
+                            }
+
+                        ]
+
+                    },
+
+                    options: {
+
+                        responsive: true,
+
+                        maintainAspectRatio: false,
+
+                        cutout: "65%",
+
+                        plugins: {
+
+                            legend: {
+
+                                position: "bottom"
+
+                            }
+
+                        }
+
+                    }
+
+                });
+
+        }
+
+        async function loadEventsByTypeChart() {
+
+            const response =
+                await fetch(
+                    `/api/charts/events-by-type?days=${selectedDays}`
+                );
+
+            const data =
+                await response.json();
+
+
+            const labels =
+                data.map(
+                    x => getEventLabel(x.event)
+                );
+
+            const values =
+                data.map(
+                    x => x.count
+                );
+
+
+            if (eventsByTypeChart) {
+
+                eventsByTypeChart.destroy();
+
+            }
+
+
+            const canvas =
+                document.getElementById(
+                    "eventsByTypeChart"
+                );
+
+            if (!canvas) return;
+
+
+            eventsByTypeChart =
+                new Chart(canvas, {
+
+                    type: "bar",
+
+                    data: {
+
+                        labels,
+
+                        datasets: [
+
+                            {
+
+                                label: "Eventos",
+
+                                data: values,
+
+                                borderWidth: 0
+
+                            }
+
+                        ]
+
+                    },
+
+                    options: {
+
+                        responsive: true,
+
+                        maintainAspectRatio: false,
+
+                        plugins: {
+
+                            legend: {
+
+                                display: false
+
+                            }
+
+                        },
+
+                        scales: {
+
+                            y: {
+
+                                beginAtZero: true,
+
+                                ticks: {
+
+                                    precision: 0
+
+                                }
+
+                            }
+
+                        }
+
+                    }
+
+                });
+
+        }
+
+        async function loadIncidentsByTypeChart() {
+
+            const response =
+                await fetch(
+                    `/api/charts/incidents-by-type?days=${selectedDays}`
+                );
+
+            const data =
+                await response.json();
+
+
+            const labels =
+                data.map(x => x.incident);
+
+            const values =
+                data.map(x => x.count);
+
+
+            if (incidentsByTypeChart) {
+
+                incidentsByTypeChart.destroy();
+
+            }
+
+
+            const canvas =
+                document.getElementById(
+                    "incidentsByTypeChart"
+                );
+
+            if (!canvas) return;
+
+
+            incidentsByTypeChart =
+                new Chart(canvas, {
+
+                    type: "bar",
+
+                    data: {
+
+                        labels,
+
+                        datasets: [
+
+                            {
+
+                                label: "Incidentes",
+
+                                data: values,
+
+                                borderWidth: 0
+
+                            }
+
+                        ]
+
+                    },
+
+                    options: {
+
+                        indexAxis: "y",
+
+                        responsive: true,
+
+                        maintainAspectRatio: false,
+
+                        plugins: {
+
+                            legend: {
+
+                                display: false
+
+                            }
+
+                        },
+
+                        scales: {
+
+                            x: {
+
+                                beginAtZero: true,
+
+                                ticks: {
+
+                                    precision: 0
+
+                                }
+
+                            }
+
+                        }
+
+                    }
+
+                });
+
+        }
+
+        async function loadIncidentsByDeviceChart() {
+
+            const response =
+                await fetch(
+                    `/api/charts/incidents-by-device?days=${selectedDays}`
+                );
+
+            const data =
+                await response.json();
+
+
+            const labels =
+                data.map(x => x.hostname);
+
+            const values =
+                data.map(x => x.count);
+
+
+            const affectedDevicesElement =
+                document.getElementById(
+                    "chartAffectedDevices"
+                );
+
+
+            if (affectedDevicesElement) {
+
+                affectedDevicesElement.textContent =
+                    data.length;
+
+            }
+
+
+            if (incidentsByDeviceChart) {
+
+                incidentsByDeviceChart.destroy();
+
+            }
+
+
+            const canvas =
+                document.getElementById(
+                    "incidentsByDeviceChart"
+                );
+
+            if (!canvas) return;
+
+
+            incidentsByDeviceChart =
+                new Chart(canvas, {
+
+                    type: "bar",
+
+                    data: {
+
+                        labels,
+
+                        datasets: [
+
+                            {
+
+                                label: "Incidentes",
+
+                                data: values,
+
+                                borderWidth: 0
+
+                            }
+
+                        ]
+
+                    },
+
+                    options: {
+
+                        indexAxis: "y",
+
+                        responsive: true,
+
+                        maintainAspectRatio: false,
+
+                        plugins: {
+
+                            legend: {
+
+                                display: false
+
+                            }
+
+                        },
+
+                        scales: {
+
+                            x: {
+
+                                beginAtZero: true,
+
+                                ticks: {
+
+                                    precision: 0
+
+                                }
+
+                            }
+
+                        }
+
+                    }
+
+                });
+
+        }
+
+        async function loadActivityByHourChart() {
+
+            const response =
+                await fetch(
+                    `/api/charts/activity-by-hour?days=${selectedDays}`
+                );
+
+            const data =
+                await response.json();
+
+
+            const labels =
+                data.map(
+                    x => `${String(x.hour).padStart(2, "0")}:00`
+                );
+
+            const values =
+                data.map(
+                    x => x.count
+                );
+
+
+            if (activityByHourChart) {
+
+                activityByHourChart.destroy();
+
+            }
+
+
+            const canvas =
+                document.getElementById(
+                    "activityByHourChart"
+                );
+
+            if (!canvas) return;
+
+
+            activityByHourChart =
+                new Chart(canvas, {
+
+                    type: "bar",
+
+                    data: {
+
+                        labels,
+
+                        datasets: [
+
+                            {
+
+                                label: "Eventos",
+
+                                data: values,
+
+                                borderWidth: 0
+
+                            }
+
+                        ]
+
+                    },
+
+                    options: {
+
+                        responsive: true,
+
+                        maintainAspectRatio: false,
+
+                        plugins: {
+
+                            legend: {
+
+                                display: false
+
+                            }
+
+                        },
+
+                        scales: {
+
+                            y: {
+
+                                beginAtZero: true,
+
+                                ticks: {
+
+                                    precision: 0
+
+                                }
+
+                            }
+
+                        }
+
+                    }
+
+                });
+
+        }
+
+        let indicatorsComparisonChart = null;
+
+        async function loadIndicators() {
+
+            try {
+
+                const response =
+                    await fetch("/api/indicators");
+
+
+                if (!response.ok) {
+
+                    throw new Error(
+                        "Error obteniendo indicadores"
+                    );
+
+                }
+
+
+                const data =
+                    await response.json();
+
+
+                const indicators =
+                    data.indicadores || [];
+
+
+                renderIndicatorDimension(
+                    indicators,
+                    "Confidencialidad",
+                    "confidencialidadIndicators"
+                );
+
+
+                renderIndicatorDimension(
+                    indicators,
+                    "Integridad",
+                    "integridadIndicators"
+                );
+
+
+                renderIndicatorDimension(
+                    indicators,
+                    "Disponibilidad",
+                    "disponibilidadIndicators"
+                );
+
+
+                renderIndicatorsChart(
+                    indicators
+                );
+
+
+                const status =
+                    document.getElementById(
+                        "indicatorsStatus"
+                    );
+
+
+                if (status) {
+
+                    status.textContent =
+                        "Última actualización: " +
+                        new Date().toLocaleTimeString();
+
+                }
+
+            }
+
+            catch (error) {
+
+                console.error(
+                    "Error cargando indicadores:",
+                    error
+                );
+
+
+                const status =
+                    document.getElementById(
+                        "indicatorsStatus"
+                    );
+
+
+                if (status) {
+
+                    status.textContent =
+                        "Error cargando indicadores";
+
+                }
+
+            }
+
+        }
+
+        function renderIndicatorDimension(
+            indicators,
+            dimension,
+            containerId
+        ) {
+
+            const container =
+                document.getElementById(
+                    containerId
+                );
+
+
+            if (!container) {
+
+                return;
+
+            }
+
+
+            const filtered =
+                indicators.filter(
+                    item =>
+                        item.dimension === dimension
+                );
+
+
+            container.innerHTML = "";
+
+
+            if (filtered.length === 0) {
+
+                container.innerHTML = `
+                    <div class="text-muted">
+                        No hay indicadores registrados.
+                    </div>
+                `;
+
+                return;
+
+            }
+
+
+            filtered.forEach(
+                indicator => {
+
+                    const pretest =
+                        Number(
+                            indicator.pretest || 0
+                        );
+
+
+                    const posttest =
+                        Number(
+                            indicator.posttest || 0
+                        );
+
+
+                    const improvement =
+                        posttest - pretest;
+
+
+                    container.innerHTML += `
+
+                        <div class="mb-4">
+
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+
+                                <div>
+
+                                    <strong>
+                                        ${escapeHtml(
+                                            indicator.indicador
+                                        )}
+                                    </strong>
+
+                                    <div class="text-muted small">
+                                        Ítems ${escapeHtml(
+                                            indicator.items
+                                        )}
+                                    </div>
+
+                                </div>
+
+                                <span class="badge ${
+                                    improvement >= 0
+                                        ? "bg-success"
+                                        : "bg-danger"
+                                }">
+
+                                    ${
+                                        improvement >= 0
+                                            ? "+"
+                                            : ""
+                                    }${improvement.toFixed(2)}
+                                    puntos
+
+                                </span>
+
+                            </div>
+
+
+                            <!-- PRETEST -->
+
+                            <div class="mb-2">
+
+                                <div class="d-flex justify-content-between">
+
+                                    <span class="small">
+                                        Pretest
+                                    </span>
+
+                                    <strong class="small">
+                                        ${pretest.toFixed(2)}%
+                                    </strong>
+
+                                </div>
+
+
+                                <div
+                                    class="progress"
+                                    style="height: 10px;"
+                                >
+
+                                    <div
+                                        class="progress-bar bg-secondary"
+                                        role="progressbar"
+                                        style="width: ${pretest}%"
+                                    >
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- POSTTEST -->
+
+                            <div>
+
+                                <div class="d-flex justify-content-between">
+
+                                    <span class="small">
+                                        Posttest
+                                    </span>
+
+                                    <strong class="small">
+                                        ${posttest.toFixed(2)}%
+                                    </strong>
+
+                                </div>
+
+
+                                <div
+                                    class="progress"
+                                    style="height: 10px;"
+                                >
+
+                                    <div
+                                        class="progress-bar bg-primary"
+                                        role="progressbar"
+                                        style="width: ${posttest}%"
+                                    >
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    `;
+
+                }
+            );
+
+        }
+
+        function renderIndicatorsChart(
+            indicators
+        ) {
+
+            const canvas =
+                document.getElementById(
+                    "indicatorsComparisonChart"
+                );
+
+
+            if (!canvas) {
+
+                return;
+
+            }
+
+
+            const labels =
+                indicators.map(
+                    item => item.indicador
+                );
+
+
+            const pretest =
+                indicators.map(
+                    item =>
+                        Number(
+                            item.pretest || 0
+                        )
+                );
+
+
+            const posttest =
+                indicators.map(
+                    item =>
+                        Number(
+                            item.posttest || 0
+                        )
+                );
+
+
+            if (indicatorsComparisonChart) {
+
+                indicatorsComparisonChart.destroy();
+
+            }
+
+
+            indicatorsComparisonChart =
+                new Chart(
+                    canvas,
+                    {
+
+                        type: "bar",
+
+                        data: {
+
+                            labels: labels,
+
+                            datasets: [
+
+                                {
+
+                                    label: "Pretest",
+
+                                    data: pretest,
+
+                                    borderWidth: 0
+
+                                },
+
+                                {
+
+                                    label: "Posttest",
+
+                                    data: posttest,
+
+                                    borderWidth: 0
+
+                                }
+
+                            ]
+
+                        },
+
+                        options: {
+
+                            responsive: true,
+
+                            maintainAspectRatio: false,
+
+                            scales: {
+
+                                y: {
+
+                                    beginAtZero: true,
+
+                                    max: 100,
+
+                                    ticks: {
+
+                                        callback:
+                                            function(value) {
+
+                                                return value + "%";
+
+                                            }
+
+                                    }
+
+                                }
+
+                            },
+
+                            plugins: {
+
+                                tooltip: {
+
+                                    callbacks: {
+
+                                        label:
+                                            function(context) {
+
+                                                return (
+                                                    context.dataset.label +
+                                                    ": " +
+                                                    Number(
+                                                        context.raw
+                                                    ).toFixed(2) +
+                                                    "%"
+                                                );
+
+                                            }
+
+                                    }
+
+                                }
+
+                            }
+
+                        }
+
+                    }
+                );
+
+        }
+
+        async function loadStats() {
+
+            try {
+
+                const response =
+                    await fetch("/api/stats");
+
+                const stats =
+                    await response.json();
+
+
+                document.getElementById(
+                    "totalDevices"
+                ).textContent =
+                    stats.total_devices;
+
+
+                document.getElementById(
+                    "onlineDevices"
+                ).textContent =
+                    stats.online_devices;
+
+
+                document.getElementById(
+                    "totalIncidents"
+                ).textContent =
+                    stats.total_incidents;
+
+
+                document.getElementById(
+                    "expiredSessions"
+                ).textContent =
+                    stats.expired_sessions;
+
+            }
+
+            catch (error) {
+
+                console.error(
+                    "Error cargando estadísticas:",
+                    error
+                );
+
+            }
+
+        }
+
+        async function updateLogs(page = currentPage) {
+
+            try {
+
+                let url =
+                    `/api/logs?page=${page}`;
+
+                if (selectedDevice) {
+
+                    url +=
+                        `&hostname=${encodeURIComponent(selectedDevice)}`;
+
+                }
+
+
+                const response =
+                    await fetch(url);
+
+                const data =
+                    await response.json();
+
+
+                const logs =
+                    data.logs || [];
+
+
+                currentPage =
+                    data.page;
+
+                totalPages =
+                    Math.max(
+                        1,
+                        Math.ceil(
+                            data.total /
+                            data.page_size
+                        )
+                    );
+
+
+                document.getElementById(
+                    "pageNumber"
+                ).textContent =
+                    `Página ${currentPage} de ${totalPages}`;
+
+
+                const tbody =
+                    document.getElementById(
+                        "events-body"
+                    );
+
+
+                tbody.innerHTML = "";
+
+
+                if (logs.length === 0) {
+
+                    tbody.innerHTML = `
+                        <tr>
+                            <td
+                                colspan="4"
+                                class="text-center text-muted py-4">
+
+                                No hay eventos registrados.
+
+                            </td>
+                        </tr>
+                    `;
+
+                    return;
+
+                }
+
+
+                logs.forEach(log => {
+
+                    tbody.innerHTML += `
+
+                        <tr>
+
+                            <td>
+                                ${escapeHtml(log.hostname)}
+                            </td>
+
+                            <td>
+                                ${getEventBadge(log.event)}
+                            </td>
+
+                            <td>
+                                ${getRiskBadge(log.risk)}
+                            </td>
+
+                            <td>
+                                ${escapeHtml(log.created_at)}
+                            </td>
+
+                        </tr>
+
+                    `;
+
+                });
+
+            }
+
+            catch (error) {
+
+                console.error(
+                    "Error cargando logs:",
+                    error
+                );
+
+            }
+
+        }
+
+        async function loadDevices() {
+
+            try {
+
+                const response =
+                    await fetch("/api/devices");
+
+                const devices =
+                    await response.json();
+
+
+                const body =
+                    document.getElementById(
+                        "devicesBody"
+                    );
+
+
+                body.innerHTML = "";
+
+
+                devices.forEach(device => {
+
+                    body.innerHTML += `
+
+                        <tr>
+
+                            <td>
+                                <strong>
+                                    ${escapeHtml(device.hostname)}
+                                </strong>
+                            </td>
+
+                            <td>
+                                ${escapeHtml(device.os)}
+                            </td>
+
+                            <td>
+                                ${escapeHtml(device.ip)}
+                            </td>
+
+                            <td>
+
+                                ${
+                                    device.connected
+
+                                    ? `
+                                        <span class="badge bg-success">
+                                            Online
+                                        </span>
+                                    `
+
+                                    : `
+                                        <span class="badge bg-secondary">
+                                            Offline
+                                        </span>
+                                    `
+                                }
+
+                            </td>
+
+                            <td>
+
+                                ${
+                                    device.update
+
+                                    ? `
+                                        <span class="badge bg-warning text-dark">
+                                            Pendiente
+                                        </span>
+                                    `
+
+                                    : `
+                                        <span class="badge bg-success">
+                                            Actualizado
+                                        </span>
+                                    `
+                                }
+
+                            </td>
+
+                            <td>
+
+                                <button
+                                    class="btn btn-sm btn-outline-primary"
+                                    onclick="filterByDevice('${escapeHtml(device.hostname)}')">
+
+                                    Filtrar
+
+                                </button>
+
+                            </td>
+
+                        </tr>
+
+                    `;
+
+                });
+
+            }
+
+            catch (error) {
+
+                console.error(
+                    "Error cargando dispositivos:",
+                    error
+                );
+
+            }
+
+        }
+
+        async function loadIncidents(
+            page = currentIncidentPage
+        ) {
+
+            try {
+
+                let url =
+                    `/api/incidents?page=${page}`;
+
+                if (selectedDevice) {
+
+                    url +=
+                        `&hostname=${encodeURIComponent(selectedDevice)}`;
+
+                }
+
+
+                const response =
+                    await fetch(url);
+
+                const data =
+                    await response.json();
+
+
+                const incidents =
+                    data.incidents || [];
+
+
+                currentIncidentPage =
+                    data.page;
+
+
+                totalIncidentPages =
+                    Math.max(
+                        1,
+                        Math.ceil(
+                            data.total /
+                            data.page_size
+                        )
+                    );
+
+
+                document.getElementById(
+                    "incidentPageNumber"
+                ).textContent =
+                    `Página ${currentIncidentPage} de ${totalIncidentPages}`;
+
+
+                const body =
+                    document.getElementById(
+                        "incidentsBody"
+                    );
+
+
+                body.innerHTML = "";
+
+
+                if (incidents.length === 0) {
+
+                    body.innerHTML = `
+
+                        <tr>
+
+                            <td
+                                colspan="5"
+                                class="text-center text-muted py-4">
+
+                                No hay incidentes registrados.
+
+                            </td>
+
+                        </tr>
+
+                    `;
+
+                    return;
+
+                }
+
+
+                incidents.forEach(i => {
+
+                    let incidentBadge = `
+                        <span class="badge bg-danger">
+                            ${escapeHtml(i.incident)}
+                        </span>
+                    `;
+
+
+                    let actionBadge = `
+                        <span class="badge bg-primary">
+                            ${escapeHtml(i.action)}
+                        </span>
+                    `;
+
+
+                    if (i.action === "Sesión expirada") {
+
+                        actionBadge = `
+                            <span class="badge bg-danger">
+                                Sesión expirada
+                            </span>
+                        `;
+
+                    }
+
+                    else if (i.action === "Advertencia") {
+
+                        actionBadge = `
+                            <span class="badge bg-warning text-dark">
+                                Advertencia
+                            </span>
+                        `;
+
+                    }
+
+                    else if (i.action === "Sin acción") {
+
+                        actionBadge = `
+                            <span class="badge bg-success">
+                                Sin acción
+                            </span>
+                        `;
+
+                    }
+
+
+                    body.innerHTML += `
+
+                        <tr>
+
+                            <td>
+                                <strong>
+                                    ${escapeHtml(i.hostname)}
+                                </strong>
+                            </td>
+
+                            <td>
+                                ${escapeHtml(i.ip)}
+                            </td>
+
+                            <td>
+                                ${incidentBadge}
+                            </td>
+
+                            <td>
+                                ${actionBadge}
+                            </td>
+
+                            <td>
+                                ${escapeHtml(i.created_at)}
+                            </td>
+
+                        </tr>
+
+                    `;
+
+                });
+
+            }
+
+            catch (error) {
+
+                console.error(
+                    "Error cargando incidentes:",
+                    error
+                );
+
+            }
+
+        }
+
+        function filterByDevice(hostname) {
+
+            selectedDevice =
+                hostname;
+
+            currentPage = 1;
+
+            currentIncidentPage = 1;
+
+
+            document.getElementById(
+                "activeFilterName"
+            ).textContent =
+                hostname;
+
+
+            document.getElementById(
+                "activeFilterContainer"
+            ).classList.remove(
+                "d-none"
+            );
+
+
+            updateLogs(1);
+
+            loadIncidents(1);
+
+        }
+
+        function clearFilter() {
+
+            selectedDevice = null;
+
+            currentPage = 1;
+
+            currentIncidentPage = 1;
+
+
+            document.getElementById(
+                "activeFilterContainer"
+            ).classList.add(
+                "d-none"
+            );
+
+
+            updateLogs(1);
+
+            loadIncidents(1);
+
+        }
+
+        document
+            .getElementById("prevPage")
+            .addEventListener("click", () => {
+
+                if (currentPage > 1) {
+
+                    updateLogs(
+                        currentPage - 1
+                    );
+
+                }
+
+            });
+
+
+        document
+            .getElementById("nextPage")
+            .addEventListener("click", () => {
+
+                if (currentPage < totalPages) {
+
+                    updateLogs(
+                        currentPage + 1
+                    );
+
+                }
+
+            });
+
+        document
+            .getElementById("prevIncidentPage")
+            .addEventListener("click", () => {
+
+                if (currentIncidentPage > 1) {
+
+                    loadIncidents(
+                        currentIncidentPage - 1
+                    );
+
+                }
+
+            });
+
+
+        document
+            .getElementById("nextIncidentPage")
+            .addEventListener("click", () => {
+
+                if (
+                    currentIncidentPage <
+                    totalIncidentPages
+                ) {
+
+                    loadIncidents(
+                        currentIncidentPage + 1
+                    );
+
+                }
+
+            });
+
+        document
+            .getElementById("clearFilterBtn")
+            .addEventListener(
+                "click",
+                clearFilter
+            );
+
+        const graphicsTab =
+            document.querySelector(
+                'a[href="#graficos"]'
+            );
+
+
+        if (graphicsTab) {
+
+            graphicsTab.addEventListener(
+                "shown.bs.tab",
+                () => {
+
+                    loadCharts();
+
+                }
+            );
+
+        }
+
+        const indicatorsTab =
+            document.querySelector(
+                'a[href="#indicadores"]'
+            );
+
+
+        if (indicatorsTab) {
+
+            indicatorsTab.addEventListener(
+                "shown.bs.tab",
+                () => {
+
+                    loadIndicators();
+
+                }
+            );
+
+        }
+
+        loadStats();
+
+        updateLogs(1);
+
+        loadDevices();
+
+        loadIncidents(1);
+
+        setInterval(
+            loadStats,
+            5000
+        );
+
+        setInterval(
+            updateLogs,
+            5000
+        );
+
+        setInterval(
+            loadDevices,
+            5000
+        );
+
+        setInterval(
+            loadIncidents,
+            5000
+        );
+
+        </script>
+
+</body>
+
+</html>

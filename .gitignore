@@ -1,0 +1,32 @@
+# Entorno virtual
+venv/
+.venv/
+env/
+
+# Variables de entorno y credenciales
+.env
+.env.*
+!.env.example
+
+# Almacenamiento local y modelos entrenados
+storage/
+ztna.db
+*.db
+*.sqlite
+*.sqlite3
+
+# Caché de Python
+__pycache__/
+*.py[cod]
+
+# Archivos temporales y logs
+*.log
+*.tmp
+
+# Configuración local
+.vscode/
+.idea/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
